@@ -1,0 +1,243 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Home{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-content">
+      <span class="section-badge">🏠 Smart Home Services</span>
+      <h1>Find & Book <span class="highlight">Trusted Home</span> Service Professionals</h1>
+      <p>Discover nearby technicians, consult experts via video, and book reliable home maintenance services — all in one platform.</p>
+      <div class="hero-actions">
+        <a href="{% url 'vendor_list' %}" class="btn btn-primary btn-lg">
+          <i class="fas fa-search"></i> Find a Vendor
+        </a>
+        <a href="{% url 'service_list' %}" class="btn btn-secondary btn-lg">
+          <i class="fas fa-th-large"></i> Browse Services
+        </a>
+      </div>
+      <form action="{% url 'vendor_list' %}" method="get" class="search-bar">
+        <input type="text" name="q" placeholder="Search for plumber, electrician, AC repair...">
+        <button type="submit"><i class="fas fa-search"></i></button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-badge">How It Works</span>
+      <h2>Get Your Home Fixed in 4 Simple Steps</h2>
+      <p>Our streamlined process makes home maintenance effortless</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <h3>Search Service</h3>
+        <p>Browse categories or search for the service you need</p>
+      </div>
+      <div class="step">
+        <h3>Choose Expert</h3>
+        <p>Compare vendors by ratings, experience, and distance</p>
+      </div>
+      <div class="step">
+        <h3>Consult or Book</h3>
+        <p>Start a video call for advice or book a visit directly</p>
+      </div>
+      <div class="step">
+        <h3>Get It Done</h3>
+        <p>Receive quality service and leave a review</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Service Categories -->
+{% if categories %}
+<section class="section" style="background: var(--bg-secondary);">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-badge">Our Services</span>
+      <h2>Popular Service Categories</h2>
+      <p>Professional solutions for every home maintenance need</p>
+    </div>
+    <div class="grid grid-4">
+      {% for category in categories %}
+      <a href="{% url 'vendor_list' %}?category={{ category.slug }}" class="card feature-card" style="text-decoration:none;">
+        <div class="card-body" style="text-align:center;">
+          <div class="card-icon" style="margin:0 auto 16px;">
+            <i class="{{ category.icon }}"></i>
+          </div>
+          <h3 class="card-title">{{ category.name }}</h3>
+          <p class="card-text">{{ category.description|truncatewords:12 }}</p>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    <div class="text-center mt-4">
+      <a href="{% url 'service_list' %}" class="btn btn-outline">
+        View All Services <i class="fas fa-arrow-right"></i>
+      </a>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- Top Vendors -->
+{% if top_vendors %}
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-badge">Top Rated</span>
+      <h2>Featured Service Professionals</h2>
+      <p>Verified experts trusted by hundreds of homeowners</p>
+    </div>
+    <div class="grid grid-3">
+      {% for vendor in top_vendors %}
+      <div class="card vendor-card">
+        <div class="card-body">
+          <div class="vendor-avatar">
+            {{ vendor.user.first_name|first|default:"V" }}
+          </div>
+          <h3 class="card-title">{{ vendor.business_name }}</h3>
+          <div class="vendor-meta">
+            <span><i class="fas fa-map-marker-alt"></i> {{ vendor.user.city|default:"—" }}</span>
+            <span><i class="fas fa-briefcase"></i> {{ vendor.experience_years }}yr exp</span>
+            <span><i class="fas fa-rupee-sign"></i> ₹{{ vendor.hourly_rate }}/hr</span>
+          </div>
+          <div class="flex items-center gap-1 mb-2">
+            <div class="stars">
+              {% with rating=vendor.average_rating %}
+              {% for i in "12345" %}
+                {% if forloop.counter <= rating %}
+                  <i class="fas fa-star"></i>
+                {% else %}
+                  <i class="fas fa-star empty"></i>
+                {% endif %}
+              {% endfor %}
+              {% endwith %}
+            </div>
+            <span class="rating-value">{{ vendor.average_rating }}</span>
+            <span style="color:var(--text-muted);font-size:0.8rem;">({{ vendor.total_reviews }})</span>
+          </div>
+          <div class="vendor-services">
+            {% for svc in vendor.services.all|slice:":3" %}
+            <span class="tag">{{ svc.name }}</span>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="card-footer">
+          <a href="{% url 'vendor_detail' vendor.pk %}" class="btn btn-primary btn-sm" style="flex:1;">View Profile</a>
+          {% if user.is_authenticated and user.role == 'customer' %}
+          <a href="{% url 'video_consultation' vendor.pk %}" class="btn btn-secondary btn-sm">
+            <i class="fas fa-video"></i>
+          </a>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="text-center mt-4">
+      <a href="{% url 'vendor_list' %}" class="btn btn-outline">
+        View All Vendors <i class="fas fa-arrow-right"></i>
+      </a>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- Brand Service Centers -->
+{% if brands %}
+<section class="section" style="background: var(--bg-secondary);">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-badge">Official Partners</span>
+      <h2>Brand Service Centers</h2>
+      <p>Contact official service centers directly — especially useful for warranty claims</p>
+    </div>
+    <div class="grid grid-3">
+      {% for brand in brands %}
+      <a href="{% url 'brand_detail' brand.slug %}" class="card" style="text-decoration:none;">
+        <div class="card-body">
+          <div class="brand-logo">{{ brand.brand_name|first }}</div>
+          <h3 class="card-title">{{ brand.brand_name }}</h3>
+          <p class="card-text">{{ brand.description|truncatewords:15 }}</p>
+          {% if brand.phone %}
+          <div class="vendor-meta mt-1">
+            <span><i class="fas fa-phone"></i> {{ brand.phone }}</span>
+          </div>
+          {% endif %}
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    <div class="text-center mt-4">
+      <a href="{% url 'brand_list' %}" class="btn btn-outline">
+        View All Brands <i class="fas fa-arrow-right"></i>
+      </a>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- Features -->
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-badge">Why Consult?</span>
+      <h2>Everything You Need in One Platform</h2>
+    </div>
+    <div class="features-grid">
+      <div class="card feature-card">
+        <div class="card-body">
+          <div class="card-icon" style="margin:0 auto 16px; background: linear-gradient(135deg, #06b6d4, #0891b2);">
+            <i class="fas fa-video"></i>
+          </div>
+          <h3 class="card-title">Live Video Consultation</h3>
+          <p class="card-text">Show your issue directly to experts. Get instant diagnosis and repair advice before booking.</p>
+        </div>
+      </div>
+      <div class="card feature-card">
+        <div class="card-body">
+          <div class="card-icon" style="margin:0 auto 16px; background: linear-gradient(135deg, #10b981, #059669);">
+            <i class="fas fa-shield-alt"></i>
+          </div>
+          <h3 class="card-title">Warranty Awareness</h3>
+          <p class="card-text">Track your appliance warranty. Get reminded about free services and avoid unnecessary costs.</p>
+        </div>
+      </div>
+      <div class="card feature-card">
+        <div class="card-body">
+          <div class="card-icon" style="margin:0 auto 16px; background: linear-gradient(135deg, #f59e0b, #d97706);">
+            <i class="fas fa-star"></i>
+          </div>
+          <h3 class="card-title">Verified & Rated</h3>
+          <p class="card-text">All vendors are verified. Read real reviews from homeowners to make informed decisions.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA Section -->
+<section class="section" style="background: var(--bg-secondary);">
+  <div class="container text-center">
+    <h2 style="font-size:2rem;margin-bottom:16px;">Ready to Get Started?</h2>
+    <p style="color:var(--text-secondary);margin-bottom:32px;max-width:500px;margin-left:auto;margin-right:auto;">
+      Join thousands of homeowners who trust Consult for their home maintenance needs.
+    </p>
+    <div class="hero-actions">
+      <a href="{% url 'register_customer' %}" class="btn btn-primary btn-lg">
+        <i class="fas fa-user-plus"></i> Sign Up Free
+      </a>
+      <a href="{% url 'register_vendor' %}" class="btn btn-secondary btn-lg">
+        <i class="fas fa-tools"></i> Register as Vendor
+      </a>
+    </div>
+  </div>
+</section>
+{% endblock %}

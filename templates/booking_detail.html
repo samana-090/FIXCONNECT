@@ -1,0 +1,240 @@
+{% extends 'base.html' %}
+
+{% block title %}Booking #{{ booking.pk }}{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+  <div class="container">
+    <div class="detail-grid">
+      <!-- Main -->
+      <div>
+        <div class="card mb-3">
+          <div class="card-header">
+            <div class="flex items-center justify-between">
+              <h2 style="font-size:1.3rem;">Booking #{{ booking.pk }}</h2>
+              <span class="badge badge-{{ booking.status }}">{{ booking.get_status_display }}</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="detail-row">
+              <span class="detail-label">Service</span>
+              <span class="detail-value">{{ booking.service.name|default:"—" }}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Vendor</span>
+              <span class="detail-value">
+                <a href="{% url 'vendor_detail' booking.vendor.pk %}">{{ booking.vendor.business_name }}</a>
+              </span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Customer</span>
+              <span class="detail-value">{{ booking.customer.get_full_name|default:booking.customer.username }}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Scheduled</span>
+              <span class="detail-value">{{ booking.scheduled_date|date:"M d, Y" }} at {{ booking.scheduled_time|time:"h:i A" }}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Address</span>
+              <span class="detail-value">{{ booking.address|default:"—" }}</span>
+            </div>
+            <div class="detail-row" style="border:none;">
+              <span class="detail-label">Created</span>
+              <span class="detail-value">{{ booking.created_at|date:"M d, Y h:i A" }}</span>
+            </div>
+            {% if booking.description %}
+            <div class="mt-3">
+              <h3 style="font-size:1rem;margin-bottom:8px;">Issue Description</h3>
+              <p class="card-text">{{ booking.description }}</p>
+            </div>
+            {% endif %}
+          </div>
+
+          <!-- ── VENDOR ACTIONS ── -->
+          {% if user.role == 'vendor' and booking.vendor.user == user %}
+          <div class="card-footer" style="flex-wrap:wrap;gap:8px;">
+            {% if booking.status == 'requested' %}
+              <a href="{% url 'booking_update_status' booking.pk 'accepted' %}" class="btn btn-success btn-sm">
+                <i class="fas fa-check"></i> Accept Request
+              </a>
+              <a href="{% url 'booking_update_status' booking.pk 'rejected' %}" class="btn btn-danger btn-sm">
+                <i class="fas fa-times"></i> Reject Request
+              </a>
+            {% elif booking.status == 'accepted' or booking.status == 'price_rejected' %}
+              {% if booking.status == 'price_rejected' %}
+                <div class="alert alert-danger w-100 mb-2">
+                  <i class="fas fa-exclamation-circle"></i> Customer rejected the previous price. Please negotiate and revise.
+                </div>
+              {% endif %}
+              <a href="{% url 'raise_service_ticket' booking.pk %}" class="btn btn-primary btn-sm">
+                <i class="fas fa-file-invoice-dollar"></i> {% if booking.status == 'price_rejected' %}Revise{% else %}Raise{% endif %} Service Ticket
+              </a>
+            {% elif booking.status == 'price_submitted' %}
+              <span style="color:var(--accent-warning);font-size:0.9rem;">
+                <i class="fas fa-clock"></i> Price ticket submitted. Waiting for customer approval...
+              </span>
+            {% elif booking.status == 'price_accepted' %}
+              <span style="color:var(--accent-success);font-size:0.9rem;">
+                <i class="fas fa-check-circle"></i> Price accepted! Waiting for customer payment...
+              </span>
+            {% elif booking.status == 'payment_pending' %}
+              <a href="{% url 'vendor_confirm_payment' booking.pk %}" class="btn btn-success btn-sm">
+                <i class="fas fa-money-bill-wave"></i> Confirm Payment Received
+              </a>
+            {% endif %}
+          </div>
+          {% endif %}
+
+          <!-- ── CUSTOMER ACTIONS ── -->
+          {% if user.role == 'customer' and booking.customer == user %}
+          <div class="card-footer" style="flex-wrap:wrap;gap:8px;">
+            {% if booking.status == 'requested' %}
+              <span style="color:var(--accent-warning);font-size:0.9rem;">
+                <i class="fas fa-clock"></i> Awaiting vendor response...
+              </span>
+            {% elif booking.status == 'rejected' %}
+              <span style="color:var(--accent-danger);font-size:0.9rem;">
+                <i class="fas fa-exclamation-circle"></i> Vendor declined.
+              </span>
+            {% elif booking.status == 'accepted' %}
+              <div class="alert alert-info w-100">
+                <i class="fas fa-info-circle"></i> Vendor has accepted. Negotiate the price offline, and wait for the vendor to raise a ticket.
+              </div>
+            {% elif booking.status == 'price_submitted' %}
+              <div class="card w-100 border-primary mb-2 shadow-sm">
+                <div class="card-body">
+                  <h4 class="card-title text-primary"><i class="fas fa-tag"></i> Service Ticket Received</h4>
+                  <p class="mb-1"><strong>Price:</strong> ₹{{ booking.ticket.final_price }}</p>
+                  <p class="mb-1"><strong>Work:</strong> {{ booking.ticket.work_description }}</p>
+                  <p class="mb-3"><strong>Est. Time:</strong> {{ booking.ticket.estimated_completion_time }}</p>
+                  <div class="d-flex gap-2">
+                    <a href="{% url 'customer_price_response' booking.pk 'accept' %}" class="btn btn-success">Accept Price</a>
+                    <a href="{% url 'customer_price_response' booking.pk 'reject' %}" class="btn btn-outline-danger">Reject</a>
+                  </div>
+                </div>
+              </div>
+            {% elif booking.status == 'price_accepted' %}
+              <a href="{% url 'payment_page' booking.pk %}" class="btn btn-primary">
+                <i class="fas fa-credit-card"></i> Proceed to Payment
+              </a>
+            {% elif booking.status == 'price_rejected' %}
+              <div class="alert alert-warning w-100">
+                <i class="fas fa-handshake"></i> You rejected the price. Waiting for vendor to revise.
+              </div>
+            {% elif booking.status == 'payment_pending' %}
+               <div class="alert alert-success w-100">
+                <i class="fas fa-check-circle"></i> Payment requested. {% if booking.payment.payment_method == 'cash' %}Please pay cash to the vendor.{% else %}Payment processing...{% endif %}
+              </div>
+            {% elif booking.status == 'completed' %}
+              <a href="{% url 'payment_receipt' booking.pk %}" class="btn btn-secondary btn-sm">
+                <i class="fas fa-receipt"></i> View Receipt
+              </a>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Review section -->
+        {% if booking.review %}
+        <div class="card">
+          <div class="card-header">
+            <h3 style="font-size:1.1rem;"><i class="fas fa-star" style="color:var(--accent-warning);"></i> Review</h3>
+          </div>
+          <div class="card-body">
+            <div class="flex items-center gap-1 mb-1">
+              <div class="stars">
+                {% for i in "12345" %}
+                  {% if forloop.counter <= booking.review.rating %}
+                    <i class="fas fa-star"></i>
+                  {% else %}
+                    <i class="fas fa-star empty"></i>
+                  {% endif %}
+                {% endfor %}
+              </div>
+              <span class="rating-value">{{ booking.review.rating }}/5</span>
+            </div>
+            {% if booking.review.comment %}
+            <p class="card-text">{{ booking.review.comment }}</p>
+            {% endif %}
+            <p style="color:var(--text-muted);font-size:0.8rem;margin-top:8px;">{{ booking.review.created_at|date:"M d, Y" }}</p>
+          </div>
+        </div>
+        {% elif review_form and booking.status == 'completed' %}
+        <div class="card">
+          <div class="card-header">
+            <h3 style="font-size:1.1rem;"><i class="fas fa-pen" style="color:var(--accent-primary);"></i> Leave a Review</h3>
+          </div>
+          <div class="card-body">
+            <form method="post" action="{% url 'review_create' booking.pk %}">
+              {% csrf_token %}
+              {% for field in review_form %}
+              <div class="form-group">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+              </div>
+              {% endfor %}
+              <button type="submit" class="btn btn-primary">
+                <i class="fas fa-paper-plane"></i> Submit Review
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Sidebar -->
+      <div>
+        <div class="card">
+          <div class="card-header">
+            <h3 style="font-size:1rem;">Quick Actions</h3>
+          </div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
+            <a href="{% url 'booking_list' %}" class="btn btn-secondary btn-block">
+              <i class="fas fa-list"></i> All Bookings
+            </a>
+            <a href="{% url 'vendor_detail' booking.vendor.pk %}" class="btn btn-secondary btn-block">
+              <i class="fas fa-user"></i> Vendor Profile
+            </a>
+            {% if user.role == 'customer' and booking.status == 'requested' %}
+            <a href="{% url 'video_consultation' booking.vendor.pk %}" class="btn btn-primary btn-block">
+              <i class="fas fa-video"></i> Video Consult
+            </a>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Status timeline -->
+        <div class="card mt-3">
+          <div class="card-header">
+            <h3 style="font-size:1rem;"><i class="fas fa-stream"></i> Workflow Status</h3>
+          </div>
+          <div class="card-body">
+            {% with s=booking.status %}
+            <div style="display:flex;flex-direction:column;gap:6px;font-size:0.82rem;">
+              <div style="color:{% if s == 'requested' %}var(--accent-warning){% else %}var(--text-muted){% endif %};">
+                <i class="fas fa-{% if s == 'requested' %}circle{% else %}check-circle{% endif %}"></i> 1. Requested
+              </div>
+              <div style="color:{% if s == 'accepted' %}var(--accent-primary){% elif s == 'rejected' %}var(--accent-danger){% else %}var(--text-muted){% endif %};">
+                <i class="fas fa-circle"></i> 2. Accepted / Rejected
+              </div>
+              <div style="color:{% if s == 'price_submitted' %}var(--accent-primary){% elif s == 'price_rejected' %}var(--accent-danger){% else %}var(--text-muted){% endif %};">
+                <i class="fas fa-circle"></i> 3. Price Negotiation
+              </div>
+              <div style="color:{% if s == 'price_accepted' %}var(--accent-success){% else %}var(--text-muted){% endif %};">
+                <i class="fas fa-circle"></i> 4. Price Approved
+              </div>
+              <div style="color:{% if s == 'payment_pending' %}var(--accent-warning){% else %}var(--text-muted){% endif %};">
+                <i class="fas fa-circle"></i> 5. Payment Pending
+              </div>
+              <div style="color:{% if s == 'completed' %}#22c55e{% else %}var(--text-muted){% endif %};">
+                <i class="fas fa-{% if s == 'completed' %}check-circle{% else %}circle{% endif %}"></i> 6. Completed ✓
+              </div>
+            </div>
+            {% endwith %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

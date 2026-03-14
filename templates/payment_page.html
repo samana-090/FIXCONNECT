@@ -1,0 +1,279 @@
+{% extends 'base.html' %}
+
+{% block title %}Payment — Booking #{{ booking.pk }}{% endblock %}
+
+{% block extra_head %}
+<style>
+.payment-container { max-width: 600px; margin: 0 auto; }
+.payment-tabs { display: flex; gap: 12px; margin-bottom: 24px; }
+.pay-tab { 
+  flex: 1; padding: 16px; border-radius: 12px; cursor: pointer; 
+  border: 2px solid transparent; background: var(--surface); 
+  text-align: center; transition: all .2s;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+}
+.pay-tab.active { border-color: var(--accent-primary); background: rgba(99,102,241,.12); }
+.pay-tab i { font-size: 1.8rem; margin-bottom: 8px; display: block; }
+.pay-panel { display: none; animation: fadeIn 0.3s; }
+.pay-panel.active { display: block; }
+
+@keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+.card-preview { 
+  background: linear-gradient(135deg, #4f46e5, #7c3aed); 
+  border-radius: 16px; padding: 24px; color: #fff; margin-bottom: 20px; font-family: monospace; 
+  box-shadow: var(--shadow-md);
+}
+
+.processing-overlay { 
+  display: none; position: fixed; inset: 0; background: rgba(10, 14, 26, 0.85); 
+  backdrop-filter: blur(8px); align-items: center; justify-content: center; 
+  z-index: 9999; flex-direction: column; gap: 16px; color: #fff; font-size: 1.2rem; 
+}
+.spinner { width: 48px; height: 48px; border: 4px solid rgba(255,255,255,.2); border-top-color: var(--accent-primary); border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.quick-pay-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px; border-radius: 8px; border: 1px solid var(--border-color);
+  background: var(--bg-glass); color: var(--text-primary); cursor: pointer;
+  transition: all 0.2s;
+}
+.quick-pay-btn:hover { background: rgba(99,102,241,0.1); border-color: var(--accent-primary); }
+.quick-pay-btn img { height: 20px; object-fit: contain; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+  <div class="container">
+    <div class="payment-container">
+      <h1 style="margin-bottom:8px;"><i class="fas fa-wallet" style="color:var(--accent-primary);"></i> Secure Checkout</h1>
+      <p style="color:var(--text-muted);margin-bottom:24px;">
+        Booking #{{ booking.pk }} — {{ booking.vendor.business_name }} — {{ booking.service.name|default:"Service" }}
+      </p>
+
+      <!-- Amount card -->
+      <div class="card mb-3 shadow-sm border-0 bg-primary bg-opacity-10">
+        <div class="card-body d-flex justify-content-between align-items-center p-4">
+          <div>
+            <span class="text-muted d-block small text-uppercase fw-bold">Amount to Pay</span>
+            <h5 class="mb-0 text-dark fw-bold">Booking #{{ booking.pk }}</h5>
+          </div>
+          <div class="text-end">
+            <span class="display-5 fw-bold text-primary">₹{{ amount }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Payment tabs -->
+      <div class="payment-tabs">
+        <div class="pay-tab active" data-tab="upi">
+          <i class="fas fa-qrcode" style="color:#06b6d4;"></i>
+          <strong>UPI</strong>
+          <small style="color:var(--text-muted);display:block;">GPay, PhonePe</small>
+        </div>
+        <div class="pay-tab" data-tab="card">
+          <i class="fas fa-credit-card" style="color:var(--accent-primary);"></i>
+          <strong>Card</strong>
+          <small style="color:var(--text-muted);display:block;">Debit/Credit</small>
+        </div>
+        <div class="pay-tab" data-tab="cash">
+          <i class="fas fa-money-bill-wave" style="color:#10b981;"></i>
+          <strong>Cash</strong>
+          <small style="color:var(--text-muted);display:block;">Pay to Vendor</small>
+        </div>
+      </div>
+
+      <!-- MAIN FORM -->
+      <form method="post" id="checkout-form">
+        {% csrf_token %}
+        <input type="hidden" name="method" id="selected_method" value="upi">
+        <input type="hidden" name="amount" value="{{ default_amount }}">
+
+        <!-- UPI Panel -->
+        <div id="panel-upi" class="pay-panel active">
+          <div class="card">
+            <div class="card-body">
+              <h3 style="margin-bottom:16px;">Pay via UPI Apps</h3>
+              
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:24px;">
+                <div class="quick-pay-btn" onclick="setUpiApp('gpay')">Google Pay</div>
+                <div class="quick-pay-btn" onclick="setUpiApp('phonepe')">PhonePe</div>
+                <div class="quick-pay-btn" onclick="setUpiApp('paytm')">Paytm</div>
+              </div>
+
+              <div style="text-align:center;color:var(--text-muted);margin-bottom:24px;position:relative;">
+                <hr style="border-color:var(--border-color);"><span style="background:var(--bg-card);padding:0 12px;position:absolute;top:-12px;left:50%;transform:translateX(-50%);">OR</span>
+              </div>
+
+              <div class="form-group">
+                <label>Enter UPI ID</label>
+                {{ form.upi_id }}
+              </div>
+              {{ form.upi_app }}
+              
+              <button type="button" class="btn btn-primary btn-block btn-lg" onclick="processPayment('upi')">
+                <i class="fas fa-lock"></i> Pay ₹{{ default_amount }} 
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card Panel -->
+        <div id="panel-card" class="pay-panel">
+          <div class="card-preview">
+            <div style="font-size:0.75rem;opacity:.7;margin-bottom:12px;">VALID DEBIT / CREDIT CARD</div>
+            <div id="preview-number" style="font-size:1.3rem;letter-spacing:3px;margin-bottom:16px;">•••• •••• •••• ••••</div>
+            <div style="display:flex;justify-content:space-between;font-size:0.85rem;">
+              <div><div style="opacity:.7;font-size:0.7rem;">CARD HOLDER</div>{{ user.get_full_name|default:user.username }}</div>
+              <div><div style="opacity:.7;font-size:0.7rem;">EXPIRY</div><span id="preview-expiry">MM/YY</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="form-group">
+                <label>Card Number</label>
+                {{ form.card_number }}
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div class="form-group">
+                  <label>Expiry Date</label>
+                  {{ form.expiry }}
+                </div>
+                <div class="form-group">
+                  <label>CVV</label>
+                  {{ form.cvv }}
+                </div>
+              </div>
+              <button type="button" class="btn btn-primary btn-block btn-lg" onclick="processPayment('card')">
+                <i class="fas fa-lock"></i> Pay ₹{{ default_amount }} Securely
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cash Panel -->
+        <div id="panel-cash" class="pay-panel">
+          <div class="card" style="text-align:center;padding:40px 24px;">
+            <i class="fas fa-money-bill-wave" style="font-size:3rem;color:#10b981;margin-bottom:16px;"></i>
+            <h3 style="margin-bottom:8px;">Pay via Cash</h3>
+            <p style="color:var(--text-muted);margin-bottom:24px;">
+              You agree to pay <strong>₹{{ default_amount }}</strong> directly to the vendor in cash.<br>
+              The booking will be marked as "Completed" once the vendor confirms receipt of funds on their dashboard.
+            </p>
+            <button type="button" class="btn btn-success btn-lg" onclick="processPayment('cash')">
+              <i class="fas fa-handshake"></i> Confirm Cash Payment
+            </button>
+          </div>
+        </div>
+
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Processing overlay -->
+<div class="processing-overlay" id="processing-overlay">
+  <div class="spinner"></div>
+  <div id="overlay-text">Connecting...</div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Tab Switching Logic
+document.querySelectorAll('.pay-tab').forEach(tab => {
+  tab.addEventListener('click', function() {
+    // UI Update
+    document.querySelectorAll('.pay-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.pay-panel').forEach(p => p.classList.remove('active'));
+    
+    this.classList.add('active');
+    const target = this.getAttribute('data-tab');
+    document.getElementById('panel-' + target).classList.add('active');
+    
+    // Form Update
+    document.getElementById('selected_method').value = target;
+  });
+});
+
+// UPI App Selection
+function setUpiApp(appName) {
+  document.getElementById('id_upi_app').value = appName;
+  document.getElementById('id_upi_id').value = ''; // clear explicit ID if app selected
+  processPayment('upi');
+}
+
+// Card Form Formatting
+const cardInput = document.getElementById('id_card_number');
+const expiryInput = document.getElementById('id_expiry');
+
+if(cardInput) {
+  cardInput.addEventListener('input', function() {
+    let v = this.value.replace(/\D/g, '').substring(0, 16);
+    this.value = v.replace(/(.{4})/g, '$1 ').trim();
+    const masked = v.padEnd(16, '•').replace(/(.{4})/g, '$1 ').trim();
+    document.getElementById('preview-number').textContent = masked;
+  });
+}
+
+if(expiryInput) {
+  expiryInput.addEventListener('input', function() {
+    let v = this.value.replace(/\D/g, '').substring(0, 4);
+    if(v.length >= 2) v = v.slice(0,2) + '/' + v.slice(2);
+    this.value = v;
+    document.getElementById('preview-expiry').textContent = v || 'MM/YY';
+  });
+}
+
+// Payment Processing Mock Logic
+function processPayment(method) {
+  const overlay = document.getElementById('processing-overlay');
+  const text = document.getElementById('overlay-text');
+  const form = document.getElementById('checkout-form');
+  
+  if(method === 'cash') {
+    form.submit();
+    return;
+  }
+  
+  // For UPI and Card, simulate realistic gateway timeline
+  overlay.style.display = 'flex';
+  
+  if(method === 'upi') {
+    text.textContent = 'Redirecting to UPI app...';
+    setTimeout(() => {
+      text.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Waiting for payment confirmation...';
+      
+      setTimeout(() => {
+        text.innerHTML = '<div class="text-center"><i class="fas fa-check-circle mb-3" style="color:#10b981;font-size:3rem;display:block;"></i><h4 class="fw-bold">Payment Successful!</h4><p class="small text-white-50">Transaction ID: TXN_' + Math.random().toString(36).substr(2, 9).toUpperCase() + '</p></div>';
+        setTimeout(() => form.submit(), 1500);
+      }, 2500);
+      
+    }, 1200);
+  } 
+  else if(method === 'card') {
+    const cardInput = document.getElementById('id_card_number');
+    if(cardInput && cardInput.value.length < 19) {
+      alert("Please enter a valid 16-digit card number.");
+      overlay.style.display = 'none';
+      return;
+    }
+    
+    text.textContent = 'Authenticating Card...';
+    setTimeout(() => {
+      text.textContent = 'Processing Payment...';
+      
+      setTimeout(() => {
+        text.innerHTML = '<div class="text-center"><i class="fas fa-check-circle mb-3" style="color:#10b981;font-size:3rem;display:block;"></i><h4 class="fw-bold">Payment Successful!</h4><p class="small text-white-50">Authorized by Bank</p></div>';
+        setTimeout(() => form.submit(), 1500);
+      }, 2000);
+      
+    }, 1000);
+  }
+}
+</script>
+{% endblock %}

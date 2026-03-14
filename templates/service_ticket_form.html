@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}Raise Service Ticket - Fixconnect{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow-lg border-0 rounded-4">
+                <div class="card-header bg-primary text-white p-4 text-center">
+                    <h2 class="mb-0 fw-bold"><i class="fas fa-file-invoice-dollar me-2"></i>Raise Service Ticket</h2>
+                    <p class="mb-0 opacity-75">Submit the negotiated price for Booking #{{ booking.id }}</p>
+                </div>
+                <div class="card-body p-4 p-md-5">
+                    <div class="alert alert-info border-0 shadow-sm rounded-3 mb-4">
+                        <h5 class="alert-heading"><i class="fas fa-info-circle me-2"></i>Service Details</h5>
+                        <p class="mb-1"><strong>Customer:</strong> {{ booking.customer.get_full_name|default:booking.customer.username }}</p>
+                        <p class="mb-0"><strong>Original Issue:</strong> {{ booking.description }}</p>
+                    </div>
+
+                    <form method="post" action="{% url 'raise_service_ticket' booking.id %}">
+                        {% csrf_token %}
+                        <div class="mb-4">
+                            <label for="final_price" class="form-label fw-bold">Negotiated Price (₹)</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light">₹</span>
+                                <input type="number" step="0.01" name="final_price" id="final_price" class="form-control form-control-lg" placeholder="e.g. 1500" required>
+                            </div>
+                            <small class="text-muted">Enter the final price agreed upon after inspection.</small>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="description" class="form-label fw-bold">Work Description</label>
+                            <textarea name="description" id="description" rows="4" class="form-control" placeholder="Describe the actual work needed..." required></textarea>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="estimated_time" class="form-label fw-bold">Estimated Completion Time</label>
+                            <input type="text" name="estimated_time" id="estimated_time" class="form-control" placeholder="e.g. 2 hours, 1 day" required>
+                        </div>
+
+                        <div class="d-grid gap-2 mt-5">
+                            <button type="submit" class="btn btn-primary btn-lg rounded-pill">
+                                <i class="fas fa-paper-plane me-2"></i>Submit Price Ticket
+                            </button>
+                            <a href="{% url 'booking_detail' booking.id %}" class="btn btn-link link-secondary">Back to Booking</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
